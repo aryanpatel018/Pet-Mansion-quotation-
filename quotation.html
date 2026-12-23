@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pet Mansion Quotation Maker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  body { font-family: Arial, sans-serif; background: #f4f1ec; margin: 0; padding: 16px; }
+  .box { max-width: 480px; margin: auto; background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.1); }
+  h1 { font-size: 22px; margin-top: 0; color: #5a3e2b; }
+  label { display: block; margin-top: 12px; font-size: 14px; color: #444; }
+  input, textarea { width: 100%; padding: 10px; margin-top: 4px; font-size: 16px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; font-family: Arial, sans-serif; }
+  button { width: 100%; padding: 12px; margin-top: 16px; font-size: 16px; border: 0; border-radius: 8px; background: #5a3e2b; color: #fff; }
+  button.alt { background: #2e8b57; }
+  button.pdf { background: #c0392b; }
+  pre { background: #faf7f2; padding: 12px; border-radius: 8px; white-space: pre-wrap; font-size: 15px; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>Pet Mansion Quotation Maker</h1>
+
+  <label>Customer name
+    <input id="cust" placeholder="e.g. Amit">
+  </label>
+  <label>Pet name
+    <input id="pname" placeholder="e.g. Bruno">
+  </label>
+  <label>Pet type / breed
+    <input id="ptype" placeholder="e.g. Pomeranian">
+  </label>
+  <label>Check-in date
+    <input id="cdate" type="date">
+  </label>
+  <label>Number of days
+    <input id="days" type="number" min="1" placeholder="e.g. 6">
+  </label>
+  <label>Rate per day (Rs)
+    <input id="rate" type="number" min="0" placeholder="e.g. 500">
+  </label>
+  <label>Extra charges (Rs, optional)
+    <input id="extra" type="number" min="0" placeholder="e.g. 200 for grooming">
+  </label>
+  <label>Terms and conditions (you can edit these)
+    <textarea id="terms" rows="9"></textarea>
+  </label>
+
+  <button onclick="make()">Make quotation</button>
+
+  <pre id="out" style="display:none"></pre>
+  <button id="copy" class="alt" style="display:none" onclick="copyIt()">Copy for WhatsApp</button>
+  <button id="pdfbtn" class="pdf" style="display:none" onclick="makePDF()">Download PDF</button>
+</div>
+
+<script>
+var defaultTerms = [
+  'Pets must be fully vaccinated (rabies and core vaccines). Please carry the vaccination card at check-in.',
+  'Pets must be free from fleas, ticks and contagious diseases.',
+  'Aggressive pets that may harm other pets or staff may be refused or sent home at the owner\'s cost.',
+  'Please bring your pet\'s food, medicines and any special items. Extra food will be charged.',
+  'Any vet care needed during the stay will be arranged and paid for by the owner.',
+  'Pet Mansion will take full care of your pet but is not responsible for pre-existing illness, old age or hidden conditions.',
+  'Pick-up must be done on the agreed date. Extra days will be charged at the daily rate.',
+  'Advance payment is needed to confirm the booking. Full payment is due at pick-up.',
+  'Cancellations must be informed at least 24 hours before check-in.'
+];
+document.getElementById('terms').value = defaultTerms.map(function(t, i) { return (i + 1) + '. ' + t; }).join('\n');
+
+var lastData = null;
+
+function make() {
+  var cust = document.getElementById('cust').value || 'Customer';
+  var pname = document.getElementById('pname').value || '-';
+  var ptype = document.getElementById('ptype').value || '-';
+  var cdate = document.getElementById('cdate').value;
+  var days = Number(document.getElementById('days').value) || 0;
+  var rate = Number(document.getElementById('rate').value) || 0;
+  var extra = Number(document.getElementById('extra').value) || 0;
+  var stay = days * rate;
+  var total = stay + extra;
+  var today = new Date().toLocaleDateString('en-IN');
+  var cdateText = cdate ? new Date(cdate).toLocaleDateString('en-IN') : '';
+
+  lastData = { cust: cust, pname: pname, ptype: ptype, cdateText: cdateText, days: days, rate: rate, extra: extra, stay: stay, total: total, today: today };
+
+  var t = 'PET MANSION - Pet Hostel, Kanpur\n';
+  t += 'QUOTATION\n';
+  t += 'Date: ' + today + '\n\n';
+  t += 'Customer: ' + cust + '\n';
+  t += 'Pet: ' + pname + ' (' + ptype + ')\n';
+  if (cdateText) { t += 'Check-in: ' + cdateText + '\n'; }
+  t += '\nStay: ' + days + ' days x Rs ' + rate + ' = Rs ' + stay + '\n';
+  if (extra > 0) { t += 'Extra charges: Rs ' + extra + '\n'; }
+  t += '\nTOTAL: Rs ' + total + '\n\n';
+  t += 'Thank you for choosing Pet Mansion!';
+
+  var out = document.getElementById('out');
+  out.textContent = t;
+  out.style.display = 'block';
+  document.getElementById('copy').style.display = 'block';
+  document.getElementById('pdfbtn').style.display = 'block';
+}
+
+function copyIt() {
+  var text = document.getElementById('out').textContent;
+  navigator.clipboard.writeText(text).then(function() { alert('Copied. Paste it in WhatsApp.'); });
+}
+
+function makePDF() {
+  if (!lastData) { make(); }
+  var d = lastData;
+  var doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+  var w = doc.internal.pageSize.getWidth();
+  var y = 20;
+
+  // Heading
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(26);
+  doc.setTextColor(90, 62, 43);
+  doc.text('PET MANSION', w / 2, y, { align: 'center' });
+  y += 8;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(12);
+  doc.setTextColor(90, 90, 90);
+  doc.text('Pet Hostel, Kanpur', w / 2, y, { align: 'center' });
+  y += 5;
+  doc.setDrawColor(90, 62, 43);
+  doc.line(15, y, w - 15, y);
+  y += 10;
+
+  // Title and date
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(16);
+  doc.setTextColor(0, 0, 0);
+  doc.text('QUOTATION', 15, y);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(11);
+  doc.text('Date: ' + d.today, w - 15, y, { align: 'right' });
+  y += 10;
+
+  // Customer details
+  doc.text('Customer: ' + d.cust, 15, y); y += 7;
+  doc.text('Pet: ' + d.pname + ' (' + d.ptype + ')', 15, y); y += 7;
+  if (d.cdateText) { doc.text('Check-in date: ' + d.cdateText, 15, y); y += 7; }
+  y += 4;
+
+  // Charges table
+  doc.setFont('helvetica', 'bold');
+  doc.setFillColor(240, 233, 224);
+  doc.rect(15, y - 5, w - 30, 8, 'F');
+  doc.text('Description', 18, y);
+  doc.text('Amount (Rs)', w - 18, y, { align: 'right' });
+  y += 8;
+  doc.setFont('helvetica', 'normal');
+  doc.text('Boarding: ' + d.days + ' days x Rs ' + d.rate, 18, y);
+  doc.text(String(d.stay), w - 18, y, { align: 'right' });
+  y += 7;
+  if (d.extra > 0) {
+    doc.text('Extra charges', 18, y);
+    doc.text(String(d.extra), w - 18, y, { align: 'right' });
+    y += 7;
+  }
+  doc.line(15, y - 3, w - 15, y - 3);
+  y += 3;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(13);
+  doc.text('TOTAL', 18, y);
+  doc.text('Rs ' + d.total, w - 18, y, { align: 'right' });
+  y += 14;
+
+  // Terms and conditions
+  doc.setFontSize(13);
+  doc.text('Terms and Conditions', 15, y);
+  y += 7;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  var terms = document.getElementById('terms').value.split('\n');
+  terms.forEach(function(line) {
+    if (!line.trim()) { return; }
+    var wrapped = doc.splitTextToSize(line, w - 30);
+    wrapped.forEach(function(part) {
+      if (y > 280) { doc.addPage(); y = 20; }
+      doc.text(part, 15, y);
+      y += 5;
+    });
+    y += 1.5;
+  });
+
+  y += 6;
+  if (y > 275) { doc.addPage(); y = 20; }
+  doc.setFont('helvetica', 'italic');
+  doc.setFontSize(11);
+  doc.text('Thank you for choosing Pet Mansion!', w / 2, y, { align: 'center' });
+
+  var safeName = d.cust.replace(/[^a-z0-9]/gi, '_');
+  doc.save('Pet_Mansion_Quotation_' + safeName + '.pdf');
+}
+</script>
+</body>
+</html>
